@@ -12,14 +12,19 @@ jobs:
       - name: 检出代码
         uses: actions/checkout@v4
 
+      - name: 固定 Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       - name: 安装 Qt 6.8.3
         uses: jurplel/install-qt-action@v4
         with:
           version: 6.8.3
           host: windows
           target: desktop
-          arch: win64_msvc2019_64
-          setup-python: 'true'
+          arch: win64_msvc2022_64
+          setup-python: 'false'
 
       - name: 配置工程
         shell: cmd
