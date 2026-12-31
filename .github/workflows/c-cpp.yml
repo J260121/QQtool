@@ -1,0 +1,59 @@
+
+name: Build QQShuoshuoManager Windows x64
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install Qt 6
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          host: windows
+          target: desktop
+          arch: win64_msvc2022_64
+          modules: qtsql
+
+      - name: Configure CMake
+        run: cmake -S . -B build -A x64
+
+      - name: Build Release
+        run: cmake --build build --config Release --parallel
+
+      - name: Deploy Qt dependencies
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem build -Filter *.exe -Recurse |
+            Where-Object { $_.FullName -match 'Release' } |
+            Select-Object -First 1
+
+          if (-not $exe) {
+            throw "Build EXE not found"
+          }
+
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item $exe.FullName dist/
+          windeployqt --release --compiler-runtime --dir dist $exe.FullName
+
+      - name: Package
+        run: |
+          Compress-Archive -Path dist/* `
+            -DestinationPath QQShuoshuoManager-Windows-x64.zip -Force
+
+      - name: Upload compiled EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: QQShuoshuoManager-Windows-x64
+          path: QQShuoshuoManager-Windows-x64.zip
+          retention-days: 30
