@@ -1,59 +1,40 @@
-
-name: Build QQShuoshuoManager Windows x64
+name: Build Windows EXE
 
 on:
-  workflow_dispatch:
   push:
-    branches:
-      - main
-      - master
+    branches: [ main, master ]
+  workflow_dispatch:
 
 jobs:
   build:
     runs-on: windows-latest
-
     steps:
-      - name: Checkout source
+      - name: 检出代码
         uses: actions/checkout@v4
 
-      - name: Install Qt 6
+      - name: 安装 Qt 6.8.3
         uses: jurplel/install-qt-action@v4
         with:
-          version: '6.8.3'
+          version: 6.8.3
           host: windows
           target: desktop
-          arch: win64_msvc2022_64
-          modules: qtsql
+          arch: win64_msvc2019_64
+          setup-python: 'true'
 
-      - name: Configure CMake
-        run: cmake -S . -B build -A x64
+      - name: 配置工程
+        shell: cmd
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH=%QT_ROOT_DIR%
 
-      - name: Build Release
-        run: cmake --build build --config Release --parallel
+      - name: 编译 Release
+        shell: cmd
+        run: cmake --build build --config Release
 
-      - name: Deploy Qt dependencies
-        shell: pwsh
-        run: |
-          $exe = Get-ChildItem build -Filter *.exe -Recurse |
-            Where-Object { $_.FullName -match 'Release' } |
-            Select-Object -First 1
+      - name: 打包 Qt 依赖
+        shell: cmd
+        run: windeployqt --release --compiler-runtime build\out\QQShuoshuoManager.exe
 
-          if (-not $exe) {
-            throw "Build EXE not found"
-          }
-
-          New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item $exe.FullName dist/
-          windeployqt --release --compiler-runtime --dir dist $exe.FullName
-
-      - name: Package
-        run: |
-          Compress-Archive -Path dist/* `
-            -DestinationPath QQShuoshuoManager-Windows-x64.zip -Force
-
-      - name: Upload compiled EXE
+      - name: 上传产物
         uses: actions/upload-artifact@v4
         with:
-          name: QQShuoshuoManager-Windows-x64
-          path: QQShuoshuoManager-Windows-x64.zip
-          retention-days: 30
+          name: QQShuoshuoManager-windows
+          path: build\out
